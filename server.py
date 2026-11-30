@@ -58,9 +58,20 @@ with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
 		print(f"Connected by {addr}")
 
 		while True:
-			header_bytes = recvall(conn, HEADER.size)
-
 			magic, version, opcode, request_id, block_num, payload_len, status = HEADER.unpack(header_bytes)
+
+			if opcode == WRITE:
+				data = recvall(conn, payload_len)
+				print(f"Received WRITE for block {block_num}, {len(data)} bytes")
+
+			elif opcode == READ:
+				print(f"Received READ for block {block_num}")
+
+			elif opcode == INFO:
+				print(f"Received INFO for block {block_num}")
+
+			else:
+				print("Unknown opcode")
 			
 
 
