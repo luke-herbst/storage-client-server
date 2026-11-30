@@ -87,6 +87,4 @@ with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
 
 
 		s.sendall(header)
-		data = s.recv(1024)
-
-		print(f"Received from server: {data.decode('utf-8')}")
+		if prompt[0].lower() == 'write': s.sendall(data)
