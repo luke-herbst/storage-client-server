@@ -27,13 +27,16 @@ IO_ERROR        = 4
 MALFORMED       = 5
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--server")
-
+parser.add_argument("--port")
+parser.add_argument("--dir")
+parser.add_argument("--blocks")
 args = parser.parse_args()
-server = args.server.split(":")
 
-HOST = server[0]
-PORT = int(server[1])
+PORT = int(args.port)
+DIR = args.dir
+BLOCKS = int(args.blocks)
+
+HOST = 'localhost'
 
 def recvall(sock, n):
     data = b""
@@ -48,35 +51,6 @@ def recvall(sock, n):
 
     return data
 
-with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-	s.bind((HOST, PORT))
-	s.listen()
-	print(f"server listening on {HOST}:{PORT}...")
-
-	conn, addr = s.accept()
-	with conn:
-		print(f"Connected by {addr}")
-
-		while True:
-			header_bytes = recvall(conn, HEADER.size)
-
-			magic, version, opcode, request_id, block_num, payload_len, status = HEADER.unpack(header_bytes)
-
-			if opcode == WRITE:
-				data = recvall(conn, payload_len)
-				print(f"Received WRITE for block {block_num}, {len(data)} bytes")
-
-			elif opcode == READ:
-				print(f"Received READ for block {block_num}")
-
-			elif opcode == INFO:
-				print(f"Received INFO for block {block_num}")
-
-			else:
-				print("Unknown opcode")
-			
-
-
 def handle_read():
 	return
 
@@ -85,3 +59,33 @@ def handle_write():
 
 def handle_info():
 	return
+
+
+if __name__ == "__main__":
+	with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+		s.bind((HOST, PORT))
+		s.listen()
+		print(f"server listening on {HOST}:{PORT}...")
+
+		conn, addr = s.accept()
+		with conn:
+			print(f"Connected by {addr}")
+
+			while True:
+				header_bytes = recvall(conn, HEADER.size)
+
+				magic, version, opcode, request_id, block_num, payload_len, status = HEADER.unpack(header_bytes)
+
+				if opcode == WRITE:
+					data = recvall(conn, payload_len)
+					print(f"Received WRITE for block {block_num}, {len(data)} bytes")
+
+				elif opcode == READ:
+					print(f"Received READ for block {block_num}")
+
+				elif opcode == INFO:
+					print(f"Received INFO for block {block_num}")
+
+				else:
+					print("Unknown opcode")
+				

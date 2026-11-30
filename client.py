@@ -47,44 +47,26 @@ with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
 		block = int(prompt[1])
 
 		if prompt[0].lower() == 'read':
-			header = HEADER.pack(
-				MAGIC,       # Protocol identifier
-				VERSION,     # Protocol version
-				READ,       # Message type
-				request_id,           # Request ID
-				block,           # Block number
-				4096,        # Payload length
-				OK           # Status
-			)
-			print('reading...')
+			opcode = READ
 		elif prompt[0].lower() == 'write':
-			header = HEADER.pack(
-				MAGIC,       # Protocol identifier
-				VERSION,     # Protocol version
-				READ,       # Message type
-				request_id,           # Request ID
-				block,           # Block number
-				4096,        # Payload length
-				OK           # Status
-			)
+			opcode = WRITE
 			data = prompt[2].encode()
-
 			data = data.ljust(4096, b'\0')
-			print('writing')
 		elif prompt[0].lower() == 'info':
-			header = HEADER.pack(
-				MAGIC,       # Protocol identifier
-				VERSION,     # Protocol version
-				INFO,       # Message type
-				request_id,           # Request ID
-				block,           # Block number
-				4096,        # Payload length
-				OK           # Status
-			)
-			print('info...') 
+			opcode = INFO
 		else:
 			print("Error: invalid command")
-
+			continue
+		
+		header = HEADER.pack(
+			MAGIC,       # Protocol identifier
+			VERSION,     # Protocol version
+			opcode,       # Message type
+			request_id,           # Request ID
+			block,           # Block number
+			4096,        # Payload length
+			OK           # Status
+		)
 
 		s.sendall(header)
 		if prompt[0].lower() == 'write': s.sendall(data)
