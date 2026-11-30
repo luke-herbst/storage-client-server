@@ -67,7 +67,7 @@ with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
 				4096,        # Payload length
 				OK           # Status
 			)
-			data = prompt[2]
+			data = prompt[2].encode()
 
 			data = data.ljust(4096, b'\0')
 			print('writing')
