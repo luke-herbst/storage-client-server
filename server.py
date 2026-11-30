@@ -35,14 +35,18 @@ server = args.server.split(":")
 HOST = server[0]
 PORT = int(server[1])
 
-def recvall(sock, bufsize=4096):
-    chunks = []
-    while True:
-        chunk = sock.recv(bufsize)
-        if not chunk:  # Empty bytes object indicates connection closed
-            break
-        chunks.append(chunk)
-    return b"".join(chunks)
+def recvall(sock, n):
+    data = b""
+
+    while len(data) < n:
+        chunk = sock.recv(n - len(data))
+
+        if not chunk:
+            raise ConnectionError("Connection closed")
+
+        data += chunk
+
+    return data
 
 with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
 	s.bind((HOST, PORT))
@@ -54,7 +58,7 @@ with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
 		print(f"Connected by {addr}")
 
 		while True:
-			header_bytes = recvall(s, HEADER.size)
+			header_bytes = recvall(conn, HEADER.size)
 
 			magic, version, opcode, request_id, block_num, payload_len, status = HEADER.unpack(header_bytes)
 			
