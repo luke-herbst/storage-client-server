@@ -39,7 +39,7 @@ def recvall(sock, n):
 
     return data
 
-def handle_write(conn, prompt):
+def handle_write(conn, prompt, request_id):
 	parts = prompt.split(maxsplit=1)
 	if len(parts) != 2:
 		print("Error: invalid WRITE command format")
@@ -74,7 +74,7 @@ def handle_write(conn, prompt):
 
 	print(f"Received WRITE response for request ID {request_id} with status {status}")
 
-def handle_read(conn, prompt):
+def handle_read(conn, prompt, request_id):
 	try:
 		block = int(prompt)
 	except ValueError:
@@ -106,7 +106,7 @@ def handle_read(conn, prompt):
 	data = data.rstrip(b'\0')
 	print(f"Received READ response: {data.decode()}")
 
-def handle_info(conn, prompt):
+def handle_info(conn, prompt, request_id):
 	try:
 		block = int(prompt)
 	except ValueError:
@@ -158,11 +158,11 @@ if '__main__' == __name__:
 			prompt = input("zdisk> ").split(maxsplit=1)
 
 			if prompt[0].lower() == 'read':
-				handle_read(s, prompt[1])
+				handle_read(s, prompt[1], request_id)
 			elif prompt[0].lower() == 'write':
-				handle_write(s, prompt[1])
+				handle_write(s, prompt[1], request_id)
 			elif prompt[0].lower() == 'info':
-				handle_info(s, prompt[1])
+				handle_info(s, prompt[1], request_id)
 			else:
 				print("Error: invalid command")
 				continue
