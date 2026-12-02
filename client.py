@@ -55,7 +55,7 @@ def handle_write(conn, prompt, request_id):
 					WRITE,       # Message type
 					request_id,           # Request ID
 					block,           # Block number
-					0,  # Payload length
+					len(data),  # Payload length
 					OK           # Status
 				)
 
