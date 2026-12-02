@@ -39,6 +39,13 @@ def recvall(sock, n):
 
     return data
 
+def handle_read(conn):
+	data = recvall(conn, 4096)
+	data = data.rstrip(b'\0')
+	print(f"Received READ response: {data.decode()}")
+
+
+
 if '__main__' == __name__:
 	parser = argparse.ArgumentParser()
 	parser.add_argument("--server")
@@ -84,10 +91,7 @@ if '__main__' == __name__:
 			)
 
 			s.sendall(header)
-			if opcode == WRITE: s.sendall(data)
-
-			data = recvall(s, HEADER.size)
-			data = HEADER.unpack(data)
-			if data[2] == ERROR:
-				print(f"Error: {data[6]}")
-			print(f"Response: {data[2]}, Block: {data[4]}, Status: {data[6]}")
+			if opcode == WRITE: 
+				s.sendall(data)
+			elif opcode == READ:
+				handle_read(s)
