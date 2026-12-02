@@ -55,20 +55,20 @@ def recvall(sock, n):
     return data
 
 def handle_read(conn, block_num):
+	latest = None
 	with open(index_path, "rb") as f:
 		for line in f:
 			entry = json.loads(line)
-			if entry["block_num"] == block_num:
-				offset = entry["offset"]
-				length = entry["length"]
-				break
-		else:
-			print(f"Block {block_num} not found")
-			return
+			if entry.get("block_num") == block_num:
+				latest = entry
+
+	if latest is None:
+		print(f"Block {block_num} not found")
+		return
 
 	with open(data_path, "rb") as f:
-		f.seek(offset)
-		compressed_data = f.read(length)
+		f.seek(latest["offset"])
+		compressed_data = f.read(latest["length"])
 	data = zlib.decompress(compressed_data)
 	data = data.ljust(4096, b'\0')
 	conn.sendall(data)
@@ -79,23 +79,23 @@ def handle_write(conn, block_num, data, request_id):
 		offset = f.tell()
 		f.write(compressed_data)
 
-	index = {}
-
+	writes = 0
 	if os.path.exists(index_path):
 		with open(index_path, "rb") as f:
 			for line in f:
 				entry = json.loads(line)
-				block_num = entry["block_num"]
-				index[block_num] = entry
-	
-	index[block_num] = {
+				if entry.get("block_num") == block_num:
+					writes = entry["writes"]
+
+	entry = {
+		"block_num": block_num,
 		"offset": offset,
 		"length": len(compressed_data),
-		"writes": index.get(block_num, {}).get("writes", 0) + 1
+		"writes": writes + 1
 	}
 
 	with open(index_path, "ab") as f:
-		f.write(json.dumps(index).encode() + b"\n")
+		f.write(json.dumps(entry).encode() + b"\n")
 
 	response = HEADER.pack(
 		MAGIC,       # Protocol identifier
