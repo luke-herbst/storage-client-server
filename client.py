@@ -55,7 +55,7 @@ def handle_write(conn, prompt, request_id):
 					WRITE,       # Message type
 					request_id,           # Request ID
 					block,           # Block number
-					0 if opcode == INFO else 4096,  # Payload length
+					0,  # Payload length
 					OK           # Status
 				)
 
