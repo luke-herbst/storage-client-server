@@ -69,4 +69,5 @@ with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
 		)
 
 		s.sendall(header)
-		if prompt[0].lower() == 'write': s.sendall(data)
+		if opcode == WRITE: s.sendall(data)
+	

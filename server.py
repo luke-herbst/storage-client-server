@@ -1,6 +1,9 @@
+import os
 import socket
 import argparse
 import struct
+import zlib
+import json
 
 HEADER = struct.Struct("!4sBBIIIH")
 
@@ -55,8 +58,11 @@ def handle_read():
 	return
 
 def handle_write():
-	return
-
+	data = recvall(conn, payload_len)
+	compressed_data = zlib.compress(data)
+	with open(data_path, "ab") as f:
+		f.write(compressed_data)
+	
 def handle_info():
 	return
 
@@ -66,6 +72,10 @@ if __name__ == "__main__":
 		s.bind((HOST, PORT))
 		s.listen()
 		print(f"server listening on {HOST}:{PORT}...")
+
+		os.makedirs(DIR, exist_ok=True)
+		data_path = os.path.join(DIR, "data.bin")
+		index_path = os.path.join(DIR, "index.bin")
 
 		conn, addr = s.accept()
 		with conn:
@@ -77,10 +87,11 @@ if __name__ == "__main__":
 				magic, version, opcode, request_id, block_num, payload_len, status = HEADER.unpack(header_bytes)
 
 				if opcode == WRITE:
-					data = recvall(conn, payload_len)
+					handle_write()
 					print(f"Received WRITE for block {block_num}, {len(data)} bytes")
 
 				elif opcode == READ:
+					handle_read()
 					print(f"Received READ for block {block_num}")
 
 				elif opcode == INFO:
