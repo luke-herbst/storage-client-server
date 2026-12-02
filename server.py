@@ -55,14 +55,59 @@ def recvall(sock, n):
     return data
 
 def handle_read():
-	return
+	with open(index_path, "rb") as f:
+		for line in f:
+			entry = json.loads(line)
+			if entry["block_num"] == block_num:
+				offset = entry["offset"]
+				length = entry["length"]
+				break
+		else:
+			print(f"Block {block_num} not found")
+			return
+
+	with open(data_path, "rb") as f:
+		f.seek(offset)
+		compressed_data = f.read(length)
+	data = zlib.decompress(compressed_data)
+	data = data.ljust(4096, b'\0')
+	conn.sendall(data)
 
 def handle_write():
-	data = recvall(conn, payload_len)
 	compressed_data = zlib.compress(data)
 	with open(data_path, "ab") as f:
+		offset = f.tell()
 		f.write(compressed_data)
+
+	index = {}
+
+	if os.path.exists(index_path):
+		with open(index_path, "rb") as f:
+			for line in f:
+				entry = json.loads(line)
+				block_num = entry["block_num"]
+				index[block_num] = entry
 	
+	index[block_num] = {
+		"offset": offset,
+		"length": len(compressed_data),
+		"writes": index.get(block_num, {}).get("writes", 0) + 1
+	}
+
+	with open(index_path, "ab") as f:
+		f.write(json.dumps(index).encode() + b"\n")
+
+	response = HEADER.pack(
+		MAGIC,       # Protocol identifier
+		VERSION,     # Protocol version
+		WRITE_RESP,  # Message type
+		request_id,  # Request ID
+		block_num,   # Block number
+		0,           # Payload length
+		OK           # Status
+	)
+	conn.sendall(response)
+
 def handle_info():
 	return
 
@@ -87,6 +132,7 @@ if __name__ == "__main__":
 				magic, version, opcode, request_id, block_num, payload_len, status = HEADER.unpack(header_bytes)
 
 				if opcode == WRITE:
+					data = recvall(conn, payload_len)
 					handle_write()
 					print(f"Received WRITE for block {block_num}, {len(data)} bytes")
 
@@ -95,6 +141,7 @@ if __name__ == "__main__":
 					print(f"Received READ for block {block_num}")
 
 				elif opcode == INFO:
+					handle_info()
 					print(f"Received INFO for block {block_num}")
 
 				else:

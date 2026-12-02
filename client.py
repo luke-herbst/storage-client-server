@@ -26,48 +26,68 @@ UNKNOWN_OPCODE  = 3
 IO_ERROR        = 4
 MALFORMED       = 5
 
-parser = argparse.ArgumentParser()
-parser.add_argument("--server")
+def recvall(sock, n):
+    data = b""
 
-args = parser.parse_args()
-server = args.server.split(":")
+    while len(data) < n:
+        chunk = sock.recv(n - len(data))
 
-HOST = server[0]
-PORT = int(server[1])
+        if not chunk:
+            raise ConnectionError("Connection closed")
 
-print(HOST, PORT)
+        data += chunk
 
-with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-	s.connect((HOST, PORT))
-	request_id = 0
+    return data
 
-	while True:
-		request_id += 1
-		prompt = input("zdisk> ").split(maxsplit=2)
-		block = int(prompt[1])
+if '__main__' == __name__:
+	parser = argparse.ArgumentParser()
+	parser.add_argument("--server")
 
-		if prompt[0].lower() == 'read':
-			opcode = READ
-		elif prompt[0].lower() == 'write':
-			opcode = WRITE
-			data = prompt[2].encode()
-			data = data.ljust(4096, b'\0')
-		elif prompt[0].lower() == 'info':
-			opcode = INFO
-		else:
-			print("Error: invalid command")
-			continue
-		
-		header = HEADER.pack(
-			MAGIC,       # Protocol identifier
-			VERSION,     # Protocol version
-			opcode,       # Message type
-			request_id,           # Request ID
-			block,           # Block number
-			4096,        # Payload length
-			OK           # Status
-		)
+	args = parser.parse_args()
+	server = args.server.split(":")
 
-		s.sendall(header)
-		if opcode == WRITE: s.sendall(data)
-	
+	HOST = server[0]
+	PORT = int(server[1])
+
+	print(HOST, PORT)
+
+	with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+		s.connect((HOST, PORT))
+		request_id = 0
+
+
+		while True:
+			request_id += 1
+			prompt = input("zdisk> ").split(maxsplit=2)
+			block = int(prompt[1])
+
+			if prompt[0].lower() == 'read':
+				opcode = READ
+			elif prompt[0].lower() == 'write':
+				opcode = WRITE
+				data = prompt[2].encode()
+				data = data.ljust(4096, b'\0')
+			elif prompt[0].lower() == 'info':
+				opcode = INFO
+			else:
+				print("Error: invalid command")
+				continue
+			
+			header = HEADER.pack(
+				MAGIC,       # Protocol identifier
+				VERSION,     # Protocol version
+				opcode,       # Message type
+				request_id,           # Request ID
+				block,           # Block number
+				4096,        # Payload length
+				OK           # Status
+			)
+
+			s.sendall(header)
+			if opcode == WRITE: s.sendall(data)
+
+			data = recvall(s, HEADER.size)
+			data = HEADER.unpack(data)
+			if data[2] == ERROR:
+				print(f"Error: {data[6]}")
+			print(f"Response: {data[2]}, Block: {data[4]}, Status: {data[6]}")
