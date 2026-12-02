@@ -54,7 +54,7 @@ def recvall(sock, n):
 
     return data
 
-def handle_read(conn, block_num):
+def handle_read(conn, block_num, request_id):
 	latest = None
 	with open(index_path, "rb") as f:
 		for line in f:
@@ -63,7 +63,16 @@ def handle_read(conn, block_num):
 				latest = entry
 
 	if latest is None:
-		print(f"Block {block_num} not found")
+		response = HEADER.pack(
+			MAGIC,
+			VERSION,
+			READ_RESP,
+			request_id,
+			block_num,
+			0,
+			INVALID_BLOCK
+		)
+		conn.sendall(response)
 		return
 
 	with open(data_path, "rb") as f:
@@ -71,6 +80,16 @@ def handle_read(conn, block_num):
 		compressed_data = f.read(latest["length"])
 	data = zlib.decompress(compressed_data)
 	data = data.ljust(4096, b'\0')
+	response = HEADER.pack(
+		MAGIC,       # Protocol identifier
+		VERSION,     # Protocol version
+		READ_RESP,   # Message type
+		request_id,  # Request ID
+		block_num,   # Block number
+		len(data),   # Payload length
+		OK           # Status
+	)
+	conn.sendall(response)
 	conn.sendall(data)
 
 def handle_write(conn, block_num, data, request_id):
@@ -137,7 +156,7 @@ if __name__ == "__main__":
 					print(f"Received WRITE for block {block_num}, {len(data)} bytes")
 
 				elif opcode == READ:
-					handle_read(conn, block_num)
+					handle_read(conn, block_num, request_id)
 					print(f"Received READ for block {block_num}")
 
 				elif opcode == INFO:

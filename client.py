@@ -40,10 +40,19 @@ def recvall(sock, n):
     return data
 
 def handle_read(conn):
-	data = recvall(conn, 4096)
+	response_header = recvall(conn, HEADER.size)
+	magic, version, opcode, request_id, block_num, payload_len, status = HEADER.unpack(response_header)
+
+	if magic != MAGIC or version != VERSION:
+		raise ConnectionError("Invalid READ response header")
+	if opcode != READ_RESP:
+		raise ConnectionError("Unexpected response opcode")
+	if status != OK:
+		raise ConnectionError(f"READ failed with status {status}")
+
+	data = recvall(conn, payload_len)
 	data = data.rstrip(b'\0')
 	print(f"Received READ response: {data.decode()}")
-
 
 
 if '__main__' == __name__:
@@ -93,5 +102,6 @@ if '__main__' == __name__:
 			s.sendall(header)
 			if opcode == WRITE: 
 				s.sendall(data)
+				recvall(s, HEADER.size)
 			elif opcode == READ:
 				handle_read(s)
