@@ -40,13 +40,13 @@ def recvall(sock, n):
     return data
 
 def handle_write(conn, prompt):
-	parts = prompt.split(maxsplit=2)
-	if len(parts) != 3:
+	parts = prompt.split(maxsplit=1)
+	if len(parts) != 2:
 		print("Error: invalid WRITE command format")
 		return
 
-	block = int(parts[1])
-	data = parts[2].encode()
+	block = int(parts[0])
+	data = parts[1].encode()
 	data = data.ljust(4096, b'\0')
 
 	header = HEADER.pack(
@@ -75,12 +75,11 @@ def handle_write(conn, prompt):
 	print(f"Received WRITE response for request ID {request_id} with status {status}")
 
 def handle_read(conn, prompt):
-	parts = prompt.split(maxsplit=1)
-	if len(parts) != 2:
+	try:
+		block = int(prompt)
+	except ValueError:
 		print("Error: invalid READ command format")
 		return
-
-	block = int(parts[1])
 
 	header = HEADER.pack(
 		MAGIC,       # Protocol identifier
@@ -108,12 +107,11 @@ def handle_read(conn, prompt):
 	print(f"Received READ response: {data.decode()}")
 
 def handle_info(conn, prompt):
-	parts = prompt.split(maxsplit=1)
-	if len(parts) != 2:
+	try:
+		block = int(prompt)
+	except ValueError:
 		print("Error: invalid INFO command format")
 		return
-
-	block = int(parts[1])
 
 	header = HEADER.pack(
 		MAGIC,       # Protocol identifier
@@ -160,11 +158,11 @@ if '__main__' == __name__:
 			prompt = input("zdisk> ").split(maxsplit=1)
 
 			if prompt[0].lower() == 'read':
-				handle_read(s, prompt)
+				handle_read(s, prompt[1])
 			elif prompt[0].lower() == 'write':
-				handle_write(s, prompt)
+				handle_write(s, prompt[1])
 			elif prompt[0].lower() == 'info':
-				handle_info(s, prompt)
+				handle_info(s, prompt[1])
 			else:
 				print("Error: invalid command")
 				continue
