@@ -39,7 +39,60 @@ def recvall(sock, n):
 
     return data
 
-def handle_read(conn):
+def handle_write(conn, prompt):
+	parts = prompt.split(maxsplit=2)
+	if len(parts) != 3:
+		print("Error: invalid WRITE command format")
+		return
+
+	block = int(parts[1])
+	data = parts[2].encode()
+	data = data.ljust(4096, b'\0')
+
+	header = HEADER.pack(
+					MAGIC,       # Protocol identifier
+					VERSION,     # Protocol version
+					WRITE,       # Message type
+					request_id,           # Request ID
+					block,           # Block number
+					0 if opcode == INFO else 4096,  # Payload length
+					OK           # Status
+				)
+
+	s.sendall(header)
+	s.sendall(data)
+
+	response_header = recvall(conn, HEADER.size)
+	magic, version, opcode, request_id, block_num, payload_len, status = HEADER.unpack(response_header)
+
+	if magic != MAGIC or version != VERSION:
+		raise ConnectionError("Invalid WRITE response header")
+	if opcode != WRITE_RESP:
+		raise ConnectionError("Unexpected response opcode")
+	if status != OK:
+		raise ConnectionError(f"WRITE failed with status {status}")
+
+	print(f"Received WRITE response for request ID {request_id} with status {status}")
+
+def handle_read(conn, prompt):
+	parts = prompt.split(maxsplit=1)
+	if len(parts) != 2:
+		print("Error: invalid READ command format")
+		return
+
+	block = int(parts[1])
+
+	header = HEADER.pack(
+		MAGIC,       # Protocol identifier
+		VERSION,     # Protocol version
+		READ,        # Message type
+		request_id,  # Request ID
+		block,       # Block number
+		0,           # Payload length
+		OK           # Status
+	)
+	s.sendall(header)
+
 	response_header = recvall(conn, HEADER.size)
 	magic, version, opcode, request_id, block_num, payload_len, status = HEADER.unpack(response_header)
 
@@ -54,7 +107,25 @@ def handle_read(conn):
 	data = data.rstrip(b'\0')
 	print(f"Received READ response: {data.decode()}")
 
-def handle_info(conn):
+def handle_info(conn, prompt):
+	parts = prompt.split(maxsplit=1)
+	if len(parts) != 2:
+		print("Error: invalid INFO command format")
+		return
+
+	block = int(parts[1])
+
+	header = HEADER.pack(
+		MAGIC,       # Protocol identifier
+		VERSION,     # Protocol version
+		INFO,        # Message type
+		request_id,  # Request ID
+		block,       # Block number
+		0,           # Payload length
+		OK           # Status
+	)
+	s.sendall(header)
+
 	response_header = recvall(conn, HEADER.size)
 	magic, version, opcode, request_id, block_num, payload_len, status = HEADER.unpack(response_header)
 
@@ -86,36 +157,15 @@ if '__main__' == __name__:
 
 		while True:
 			request_id += 1
-			prompt = input("zdisk> ").split(maxsplit=2)
-			block = int(prompt[1])
+			prompt = input("zdisk> ").split(maxsplit=1)
 
 			if prompt[0].lower() == 'read':
-				opcode = READ
+				handle_read(s, prompt)
 			elif prompt[0].lower() == 'write':
-				opcode = WRITE
-				data = prompt[2].encode()
-				data = data.ljust(4096, b'\0')
+				handle_write(s, prompt)
 			elif prompt[0].lower() == 'info':
-				opcode = INFO
+				handle_info(s, prompt)
 			else:
 				print("Error: invalid command")
 				continue
-			
-			header = HEADER.pack(
-				MAGIC,       # Protocol identifier
-				VERSION,     # Protocol version
-				opcode,       # Message type
-				request_id,           # Request ID
-				block,           # Block number
-				0 if opcode == INFO else 4096,  # Payload length
-				OK           # Status
-			)
 
-			s.sendall(header)
-			if opcode == WRITE: 
-				s.sendall(data)
-				recvall(s, HEADER.size)
-			elif opcode == READ:
-				handle_read(s)
-			elif opcode == INFO:
-				handle_info(s)
