@@ -54,7 +54,7 @@ def recvall(sock, n):
 
     return data
 
-def handle_read():
+def handle_read(conn, block_num):
 	with open(index_path, "rb") as f:
 		for line in f:
 			entry = json.loads(line)
@@ -73,7 +73,7 @@ def handle_read():
 	data = data.ljust(4096, b'\0')
 	conn.sendall(data)
 
-def handle_write():
+def handle_write(conn, block_num, data, request_id):
 	compressed_data = zlib.compress(data)
 	with open(data_path, "ab") as f:
 		offset = f.tell()
@@ -133,11 +133,11 @@ if __name__ == "__main__":
 
 				if opcode == WRITE:
 					data = recvall(conn, payload_len)
-					handle_write()
+					handle_write(conn, block_num, data, request_id)
 					print(f"Received WRITE for block {block_num}, {len(data)} bytes")
 
 				elif opcode == READ:
-					handle_read()
+					handle_read(conn, block_num)
 					print(f"Received READ for block {block_num}")
 
 				elif opcode == INFO:
