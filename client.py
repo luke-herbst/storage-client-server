@@ -54,6 +54,18 @@ def handle_read(conn):
 	data = data.rstrip(b'\0')
 	print(f"Received READ response: {data.decode()}")
 
+def handle_info(conn):
+	response_header = recvall(conn, HEADER.size)
+	magic, version, opcode, request_id, block_num, payload_len, status = HEADER.unpack(response_header)
+
+	if magic != MAGIC or version != VERSION:
+		raise ConnectionError("Invalid INFO response header")
+	if opcode != INFO_RESP:
+		raise ConnectionError("Unexpected response opcode")
+
+	payload = recvall(conn, payload_len)
+	print(payload.decode())
+
 
 if '__main__' == __name__:
 	parser = argparse.ArgumentParser()
@@ -95,7 +107,7 @@ if '__main__' == __name__:
 				opcode,       # Message type
 				request_id,           # Request ID
 				block,           # Block number
-				4096,        # Payload length
+				0 if opcode == INFO else 4096,  # Payload length
 				OK           # Status
 			)
 
@@ -105,3 +117,5 @@ if '__main__' == __name__:
 				recvall(s, HEADER.size)
 			elif opcode == READ:
 				handle_read(s)
+			elif opcode == INFO:
+				handle_info(s)

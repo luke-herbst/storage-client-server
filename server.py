@@ -127,8 +127,38 @@ def handle_write(conn, block_num, data, request_id):
 	)
 	conn.sendall(response)
 
-def handle_info():
-	return
+def handle_info(conn, block_num, request_id):
+	latest = None
+	if os.path.exists(index_path):
+		with open(index_path, "rb") as f:
+			for line in f:
+				entry = json.loads(line)
+				if entry.get("block_num") == block_num:
+					latest = entry
+
+	if latest is None:
+		status = INVALID_BLOCK
+		payload = f"block {block_num}: not written".encode()
+	else:
+		size = latest["length"]
+		ratio = size / 4096 * 100
+		payload = (
+			f"block {block_num}: written, offset={latest['offset']}, "
+			f"size={size} bytes, ratio={ratio:.1f}%, writes={latest['writes']}"
+		).encode()
+		status = OK
+
+	response = HEADER.pack(
+		MAGIC,
+		VERSION,
+		INFO_RESP,
+		request_id,
+		block_num,
+		len(payload),
+		status
+	)
+	conn.sendall(response)
+	conn.sendall(payload)
 
 
 if __name__ == "__main__":
@@ -160,7 +190,7 @@ if __name__ == "__main__":
 					print(f"Received READ for block {block_num}")
 
 				elif opcode == INFO:
-					handle_info()
+					handle_info(conn, block_num, request_id)
 					print(f"Received INFO for block {block_num}")
 
 				else:
