@@ -54,7 +54,10 @@ def recvall(sock, n):
 
     return data
 
-def handle_read(conn, block_num, request_id):
+def get_block_data(block_num):
+	if not os.path.exists(index_path):
+		return None
+
 	latest = None
 	with open(index_path, "rb") as f:
 		for line in f:
@@ -63,6 +66,16 @@ def handle_read(conn, block_num, request_id):
 				latest = entry
 
 	if latest is None:
+		return None
+
+	with open(data_path, "rb") as f:
+		f.seek(latest["offset"])
+		compressed_data = f.read(latest["length"])
+	return zlib.decompress(compressed_data)[:4096].ljust(4096, b'\0')
+
+def handle_read(conn, block_num, request_id):
+	data = get_block_data(block_num)
+	if data is None:
 		response = HEADER.pack(
 			MAGIC,
 			VERSION,
@@ -75,11 +88,6 @@ def handle_read(conn, block_num, request_id):
 		conn.sendall(response)
 		return
 
-	with open(data_path, "rb") as f:
-		f.seek(latest["offset"])
-		compressed_data = f.read(latest["length"])
-	data = zlib.decompress(compressed_data)
-	data = data.ljust(4096, b'\0')
 	response = HEADER.pack(
 		MAGIC,       # Protocol identifier
 		VERSION,     # Protocol version
@@ -92,7 +100,7 @@ def handle_read(conn, block_num, request_id):
 	conn.sendall(response)
 	conn.sendall(data)
 
-def handle_write(conn, block_num, data, request_id):
+def store_block(block_num, data):
 	compressed_data = zlib.compress(data)
 	with open(data_path, "ab") as f:
 		offset = f.tell()
@@ -116,6 +124,8 @@ def handle_write(conn, block_num, data, request_id):
 	with open(index_path, "ab") as f:
 		f.write(json.dumps(entry).encode() + b"\n")
 
+def handle_write(conn, block_num, data, request_id):
+	store_block(block_num, data)
 	response = HEADER.pack(
 		MAGIC,       # Protocol identifier
 		VERSION,     # Protocol version
@@ -160,7 +170,6 @@ def handle_info(conn, block_num, request_id):
 	conn.sendall(response)
 	conn.sendall(payload)
 
-
 if __name__ == "__main__":
 	with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
 		s.bind((HOST, PORT))
@@ -192,7 +201,6 @@ if __name__ == "__main__":
 				elif opcode == INFO:
 					handle_info(conn, block_num, request_id)
 					print(f"Received INFO for block {block_num}")
-
 				else:
 					print("Unknown opcode")
 				
